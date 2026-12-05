@@ -1,0 +1,16 @@
+{
+  "name": "TOCFL Character Lab",
+  "short_name": "字 Lab",
+  "description": "TOCFL Novice–Level 2 vocabulary, character parts, look-alikes and flashcards.",
+  "start_url": "./index.html#vocabulary",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fbf8f2",
+  "theme_color": "#c0272d",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
