@@ -24,7 +24,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
-.hz{font-family:"Noto Serif TC","PingFang TC","Microsoft JhengHei",serif}
+.hz{font-family:var(--hzf,"Noto Serif TC"),"PingFang TC","Microsoft JhengHei",serif}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--red);outline-offset:2px}
@@ -36,10 +36,14 @@ button{cursor:pointer}
 header{padding:24px max(5vw,16px) 12px;max-width:1240px;margin:auto}
 h1{font-size:clamp(30px,6vw,44px);line-height:1.05;margin:0 0 6px;font-weight:800;text-wrap:balance}
 h1 .hz{color:var(--red)}
+.toprow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+.toprow h1{margin:0}
+.gear{flex:none;width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;color:var(--ink)}
+.gear[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .sub{color:var(--mute);margin:0;max-width:62ch}
 </style>
 <header>
-  <h1><span class="hz">字</span> Character Lab</h1>
+  <div class="toprow"><h1><span class="hz">字</span> Character Lab</h1><button class="gear" data-gear aria-label="Settings" aria-pressed="false"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div>
   <p class="sub" id="sub">Your TOCFL Novice–Level 2 vocabulary: by category, by character parts, word families, look-alikes and flashcards.</p>
 </header>
 
@@ -190,6 +194,13 @@ main{max-width:1240px;margin:auto;padding:16px max(5vw,16px) 64px}
 .res{max-width:560px;margin:auto;display:grid;gap:14px;text-align:center}
 .res .score{font-size:56px;font-weight:800;line-height:1}
 .res .ws{justify-content:center}
+.fontlist{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));max-width:900px}
+.fontopt{display:grid;gap:4px;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:14px 16px;min-height:44px}
+.fontopt[aria-pressed=true]{border-color:var(--red)}
+.fontopt .fp{font-size:26px;line-height:1.3}
+.fontopt .fn{font-weight:800;font-size:16px}
+.fontopt .fn b{color:var(--red)}
+.fontopt .fd{color:var(--mute);font-size:14px}
 .linkbtn{background:none;border:0;color:var(--mute);text-decoration:underline;min-height:44px}
 </style>
 
@@ -204,18 +215,34 @@ main{max-width:1240px;margin:auto;padding:16px max(5vw,16px) 64px}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LV={N1:'Novice 1',N2:'Novice 2',L1:'Level 1',L2:'Level 2',EX:'Extra'};
-const TABS=['vocabulary','flashcards','parts','families','lookalikes'];
+const TABS=['vocabulary','flashcards','parts','families','lookalikes','settings'];
+const FONTS=[
+ {id:'serif',name:'Serif (明體)',note:'Classic printed style, like books and newspapers.',fam:'"Noto Serif TC"',q:'Noto+Serif+TC:wght@500;700'},
+ {id:'sans',name:'Sans (黑體)',note:'Clean and modern, like phone and computer screens.',fam:'"Noto Sans TC"',q:'Noto+Sans+TC:wght@400;700'},
+ {id:'kai',name:'Handwriting (楷書)',note:'Follows Taiwan school textbook forms. Good for learning how to write.',fam:'"Iansui"',q:'Iansui'},
+ {id:'wenkai',name:'Soft handwriting (文楷)',note:'A gentle, pen-written look that is easy to read.',fam:'"LXGW WenKai TC"',q:'LXGW+WenKai+TC:wght@400;700'},
+ {id:'round',name:'Rounded (圓體)',note:'Friendly, rounded strokes.',fam:'"Huninn"',q:'Huninn'},
+ {id:'system',name:"Phone's default",note:'Uses the Chinese font built into your phone. Loads instantly, even offline.',fam:'system-ui',q:''}];
+const PREVIEW='請問你叫什麼名字答學體';
 const INTRO={
  vocabulary:'Every word sorted into topics. Tap a category to open it, ☆ to bookmark a word, and "Study this category" to make flashcards from it. Words marked Extra are not in the TOCFL list but are useful to know.',
  flashcards:'Choose what to study and how many cards, then tap each card to flip it. Your progress is saved on this device.',
  parts:'Each character split into its building blocks. A part marked "(sound)" hints at the pronunciation; the other part usually hints at the meaning.',
  families:'Characters that show up in two or more of your words, most-used first. Learn one character and you are part of the way into every word in its family.',
- lookalikes:'Characters that are easy to mix up, with the detail that tells them apart. Tap a character to see its full breakdown.'};
+ lookalikes:'Characters that are easy to mix up, with the detail that tells them apart. Tap a character to see its full breakdown.',
+ settings:'Choose how Chinese characters look across the whole app. Your choice is saved on this device. Tap ⚙ again or any tab to go back.'};
 
 let D=null,tab='vocabulary',lvl='all',bmOnly=false,shown=40,openCats=new Set();
 let S={bm:{},st:{},fc:{src:'cats',cats:[],lvls:['N1'],type:'w',dir:'zh',num:20,order:'shuf'},run:null};
 try{const o=JSON.parse(localStorage.getItem('clab2')||'null');if(o)S=Object.assign(S,o,{fc:Object.assign(S.fc,o.fc||{})})}catch(e){}
 const save=()=>{try{localStorage.setItem('clab2',JSON.stringify(S))}catch(e){}};
+function addCss(href,id){if(id&&document.getElementById(id)){document.getElementById(id).href=href;return}const l=document.createElement('link');l.rel='stylesheet';l.href=href;if(id)l.id=id;document.head.appendChild(l)}
+function applyFont(){const f=FONTS.find(x=>x.id===S.font)||FONTS[0];if(f.q&&f.id!=='serif')addCss('https://fonts.googleapis.com/css2?family='+f.q+'&display=swap','hzfont');document.documentElement.style.setProperty('--hzf',f.fam)}
+applyFont();
+let previewsLoaded=false;
+function loadPreviews(){if(previewsLoaded)return;previewsLoaded=true;FONTS.forEach(f=>{if(f.q&&f.id!=='serif')addCss('https://fonts.googleapis.com/css2?family='+f.q.split(':')[0]+'&text='+encodeURIComponent(PREVIEW)+'&display=swap')})}
+function settingsView(){loadPreviews();const cur=S.font||'serif';
+ return `<section class="fc-sec"><h3>Chinese font</h3><div class="fontlist">${FONTS.map(f=>`<button class="fontopt" data-font="${f.id}" aria-pressed="${cur===f.id}"><span class="fp" style="font-family:${f.fam},'PingFang TC',serif">請問你叫什麼名字？</span><span class="fn">${esc(f.name)}${cur===f.id?' <b>✓</b>':''}</span><span class="fd">${esc(f.note)}</span></button>`).join('')}</div><p class="hint" style="margin-top:12px">Fonts other than your phone's default download the first time you use them, then work offline in the installed app.</p></section>`}
 
 /* ---------- data helpers ---------- */
 let CH={};               // char -> [char, parts, lvl, wordIdx[]]
@@ -234,7 +261,7 @@ function wordMatch(w,qs){if(!qs)return true;const n=stripTone(qs);return w.hz.in
 
 /* ---------- filters bar ---------- */
 function filtersHTML(){
- if(tab==='flashcards')return '';
+ if(tab==='flashcards'||tab==='settings')return '';
  const lv=(tab==='vocabulary'?['all','N1','N2','L1','L2','EX']:tab==='parts'?['all','N1','N2','L1','L2']:[]);
  return lv.map(k=>`<button class="chip" data-l="${k}" aria-pressed="${lvl===k}">${k==='all'?'All levels':LV[k]}</button>`).join('')+
   `<button class="chip bmf" data-bmonly aria-pressed="${bmOnly}">★ Bookmarked only</button>`;
@@ -367,11 +394,13 @@ function answer(ok){
 function render(){
  if(!D)return;
  document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
- $('#searchrow').hidden=tab==='flashcards';
- $('#filters').innerHTML=filtersHTML();$('#filters').hidden=tab==='flashcards';
+ const gr=document.querySelector('[data-gear]');if(gr)gr.setAttribute('aria-pressed',tab==='settings');
+ $('#searchrow').hidden=tab==='flashcards'||tab==='settings';
+ $('#filters').innerHTML=filtersHTML();$('#filters').hidden=tab==='flashcards'||tab==='settings';
  $('#intro').textContent=INTRO[tab];$('#more').hidden=true;
  const v=$('#view');
  if(tab==='vocabulary'){v.innerHTML=vocabView();return}
+ if(tab==='settings'){v.innerHTML=settingsView();return}
  if(tab==='flashcards'){$('#intro').hidden=!!(S.run&&S.run.active);v.innerHTML=S.run&&S.run.active?fcRunView():fcSetupView();return}
  $('#intro').hidden=false;
  const all=listItems(),n=all.length,u=tab==='parts'?['character','characters']:tab==='families'?['family','families']:['group','groups'];
@@ -410,6 +439,8 @@ document.addEventListener('click',e=>{
  if(g('[data-quit]')){S.run.active=false;save();render();return}
  if(g('[data-redo]')){const m=S.run.missed.slice();const num=f.num;f.num='all';startRun(m);f.num=num;S.run.active=true;save();render();return}
  if(g('[data-bmmissed]')){S.run.missed.forEach(k=>{const c=cardFromKey(k);if(c)S.bm[c.kind==='w'?k:'c:'+c.hz]=1});save();t.textContent='★ Bookmarked';t.disabled=true;return}
+ if(g('[data-gear]')){if(tab==='settings')go(window._prevTab||'vocabulary');else{window._prevTab=tab;go('settings')}window.scrollTo({top:0});return}
+ if(el=g('[data-font]')){S.font=el.dataset.font;save();applyFont();render();return}
  if(g('[data-newrun]')){S.run=null;save();render();window.scrollTo({top:0});return}
 });
 document.addEventListener('change',e=>{

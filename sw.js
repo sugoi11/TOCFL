@@ -1,5 +1,5 @@
 // Offline support: keeps the app, word list and fonts on the phone after the first visit.
-const CACHE = 'clab-v4';
+const CACHE = 'clab-v6';
 const CORE = ['./', './index.html', './data.json', './manifest.json', './icon-192.png', './icon-512.png', './icon-180.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
