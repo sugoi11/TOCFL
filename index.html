@@ -201,6 +201,13 @@ main{max-width:1240px;margin:auto;padding:16px max(5vw,16px) 64px}
 .fontopt .fn{font-weight:800;font-size:16px}
 .fontopt .fn b{color:var(--red)}
 .fontopt .fd{color:var(--mute);font-size:14px}
+.flash .dots{color:var(--red);letter-spacing:2px;margin-left:4px}
+.swipehint{margin:-4px 0 0;text-align:center;color:var(--mute);font-size:13px}
+.flash{touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.flash.drag{transition:none}
+.flash.fly{transition:transform .2s ease-out,opacity .2s}
+.flash .sw{position:absolute;top:50%;transform:translateY(-50%);font-weight:800;font-size:22px;padding:8px 14px;border-radius:12px;border:3px solid;opacity:0;z-index:3;pointer-events:none;background:var(--card)}
+.flash .sw.l{left:14px;color:var(--red)}.flash .sw.r{right:14px;color:var(--ok)}
 .linkbtn{background:none;border:0;color:var(--mute);text-decoration:underline;min-height:44px}
 </style>
 
@@ -233,7 +240,7 @@ const INTRO={
  settings:'Choose how Chinese characters look across the whole app. Your choice is saved on this device. Tap ⚙ again or any tab to go back.'};
 
 let D=null,tab='vocabulary',lvl='all',bmOnly=false,shown=40,openCats=new Set();
-let S={bm:{},st:{},fc:{src:'cats',cats:[],lvls:['N1'],type:'w',dir:'zh',num:20,order:'shuf'},run:null};
+let S={bm:{},st:{},fc:{src:'cats',cats:[],lvls:['N1'],type:'w',dir:'zh',num:20,order:'shuf',mode:'normal'},run:null};
 try{const o=JSON.parse(localStorage.getItem('clab2')||'null');if(o)S=Object.assign(S,o,{fc:Object.assign(S.fc,o.fc||{})})}catch(e){}
 const save=()=>{try{localStorage.setItem('clab2',JSON.stringify(S))}catch(e){}};
 function addCss(href,id){if(id&&document.getElementById(id)){document.getElementById(id).href=href;return}const l=document.createElement('link');l.rel='stylesheet';l.href=href;if(id)l.id=id;document.head.appendChild(l)}
@@ -335,6 +342,7 @@ function fcSetupView(){
  ${S.run?`<div class="row"><button class="btn pri" data-resume>Resume last session (${S.run.done.length}/${S.run.total})</button></div>`:''}
  <section class="fc-sec"><h3>What to study</h3><div class="seg">${segBtn('src','cats',f.src,'Categories')}${segBtn('src','lvls',f.src,'Levels')}${segBtn('src','bm',f.src,'★ Bookmarks')}${segBtn('src','review',f.src,'Cards to review')}${f.custom?segBtn('src','custom',f.src,'Selected set'):''}</div><div style="margin-top:10px">${srcBody}</div></section>
  ${typeSec}
+ <section class="fc-sec"><h3>Mode</h3><div class="seg">${segBtn('mode','normal',f.mode||'normal','Normal')}${segBtn('mode','cram',f.mode||'normal','Cram (5× each)')}</div><p class="hint" style="margin-top:8px">${(f.mode||'normal')==='cram'?'Each card must be answered right 5 times in a row. Again sends it back to level 1. The session ends when every card reaches level 5.':'Each card is done after one "Got it". Missed cards come back later in the session.'}</p></section>
  <section class="fc-sec"><h3>Direction</h3><div class="seg">${segBtn('dir','zh',f.dir,'Chinese → meaning')}${segBtn('dir','en',f.dir,'Meaning → Chinese')}${segBtn('dir','mix',f.dir,'Mixed')}</div></section>
  <section class="fc-sec"><h3>How many cards</h3><div class="seg">${nOpts.map(n=>segBtn('num',n,f.num,n==='all'?'All':n)).join('')}<input id="fcnum" type="number" inputmode="numeric" min="1" placeholder="Custom" value="${typeof f.num==='number'&&!nOpts.includes(f.num)?f.num:''}" aria-label="Custom number of cards"></div></section>
  <section class="fc-sec"><h3>Order</h3><div class="seg">${segBtn('order','shuf',f.order,'Shuffled')}${segBtn('order','list',f.order,'In list order')}</div></section>
@@ -345,7 +353,7 @@ function startRun(keys){
  const f=FC();keys=keys||pool();
  if(f.order==='shuf'){keys=keys.slice();for(let i=keys.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[keys[i],keys[j]]=[keys[j],keys[i]]}}
  if(f.num!=='all')keys=keys.slice(0,f.num);
- S.run={queue:keys.slice(),total:keys.length,done:[],missed:[],flip:false,dirs:{}};
+ S.run={queue:keys.slice(),total:keys.length,done:[],missed:[],flip:false,dirs:{},mode:f.mode||'normal',lv:{},answers:0,wrong:0};
  keys.forEach(k=>S.run.dirs[k]=f.dir==='mix'?(Math.random()<.5?'zh':'en'):f.dir);
  save();render();window.scrollTo({top:0});
 }
@@ -370,23 +378,30 @@ function fcRunView(){
  }
  const bmk=c.kind==='w'?k:'c:'+c.hz;
  return `<div class="fc-run">
- <div class="prog"><span>${r.done.length} / ${r.total}</span><div class="track"><div class="fill" style="width:${pct}%"></div></div><button class="linkbtn" data-quit>End</button></div>
- <div class="flash" data-flip role="button" tabindex="0" aria-label="Flip card"><span class="kind">${c.kind==='w'?'Word':'Character'} · ${LV[c.lv]}</span>${star(bmk,c.hz)}${front}${r.flip?back:'<div class="tap">Tap to flip</div>'}</div>
- ${r.flip?`<div class="ansbtns"><button class="btn again" data-again>Again</button><button class="btn got" data-got>Got it</button></div>`:`<div class="ansbtns"><button class="btn" data-flip style="grid-column:1/-1">Show answer</button></div>`}
+ <div class="prog"><span>${r.mode==='cram'?'Cram · ':''}${r.done.length} / ${r.total}</span><div class="track"><div class="fill" style="width:${pct}%"></div></div><button class="linkbtn" data-quit>End</button></div>
+ <div class="flash" data-flip role="button" tabindex="0" aria-label="Flip card"><span class="sw l">Again</span><span class="sw r">Got it</span><span class="kind">${c.kind==='w'?'Word':'Character'} · ${LV[c.lv]}${r.mode==='cram'?` <span class="dots" aria-label="Level ${(r.lv&&r.lv[k]||0)} of 5">${[0,1,2,3,4].map(i=>i<((r.lv&&r.lv[k])||0)?'●':'○').join('')}</span>`:''}</span>${star(bmk,c.hz)}${front}${r.flip?back:'<div class="tap">Tap to flip</div>'}</div>
+ ${r.flip?`<div class="ansbtns"><button class="btn again" data-again>Again</button><button class="btn got" data-got>Got it</button></div><p class="swipehint">Or swipe the card: ← Again · Got it →</p>`:`<div class="ansbtns"><button class="btn" data-flip style="grid-column:1/-1">Show answer</button></div>`}
  </div>`;
 }
 function fcResultView(){
  const r=S.run,first=r.total-r.missed.length;
  const chips=r.missed.map(k=>{const c=cardFromKey(k);return c?`<span class="w"><span class="hz">${esc(c.hz)}</span>${c.py?`<span class="py">${esc(c.py)}</span>`:''}<span class="en">${esc(c.en||'')}</span></span>`:''}).join('');
- return `<div class="res"><div class="score">${first}/${r.total}</div><p style="margin:0">right the first time</p>
+ return `<div class="res"><div class="score">${first}/${r.total}</div><p style="margin:0">right the first time${r.mode==='cram'?` · all ${r.total} cards crammed 5× (${r.answers||0} answers, ${r.wrong||0} misses)`:''}</p>
  ${r.missed.length?`<p class="intro" style="margin:0 auto">Cards you missed:</p><div class="ws">${chips}</div>
  <div class="acts" style="justify-content:center"><button class="btn pri" data-redo>Study missed cards again</button><button class="btn" data-bmmissed>★ Bookmark missed cards</button></div>`:'<p class="intro" style="margin:0 auto">Perfect round!</p>'}
  <div class="acts" style="justify-content:center"><button class="btn" data-newrun>New session</button></div></div>`;
 }
 function answer(ok){
- const r=S.run,k=r.queue.shift(),st=S.st[k]||(S.st[k]={s:0,w:0,k:0,m:false});st.s++;
- if(ok){ if(!r.missed.includes(k)){st.k++;if(st.k>=2)st.m=false} r.done.push(k) }
- else{ st.w++;st.k=0;st.m=true;if(!r.missed.includes(k))r.missed.push(k);r.queue.splice(Math.min(r.queue.length,3),0,k) }
+ const r=S.run,k=r.queue.shift(),st=S.st[k]||(S.st[k]={s:0,w:0,k:0,m:false});st.s++;r.answers=(r.answers||0)+1;
+ if(r.mode==='cram'){
+  r.lv=r.lv||{};
+  if(ok){ r.lv[k]=(r.lv[k]||0)+1; st.k++; if(st.k>=2)st.m=false;
+   if(r.lv[k]>=5)r.done.push(k); else r.queue.splice(Math.min(r.queue.length,2+r.lv[k]*2),0,k) }
+  else{ r.wrong=(r.wrong||0)+1; r.lv[k]=0; st.w++;st.k=0;st.m=true; if(!r.missed.includes(k))r.missed.push(k); r.queue.splice(Math.min(r.queue.length,2),0,k) }
+ }else{
+  if(ok){ if(!r.missed.includes(k)){st.k++;if(st.k>=2)st.m=false} r.done.push(k) }
+  else{ r.wrong=(r.wrong||0)+1; st.w++;st.k=0;st.m=true;if(!r.missed.includes(k))r.missed.push(k);r.queue.splice(Math.min(r.queue.length,3),0,k) }
+ }
  r.flip=false;save();render();
 }
 
@@ -425,6 +440,7 @@ document.addEventListener('click',e=>{
  const f=S.fc;
  if(el=g('[data-src]')){f.src=el.dataset.src;save();render();return}
  if(el=g('[data-type]')){f.type=el.dataset.type;save();render();return}
+ if(el=g('[data-mode]')){f.mode=el.dataset.mode;save();render();return}
  if(el=g('[data-dir]')){f.dir=el.dataset.dir;save();render();return}
  if(el=g('[data-num]')){f.num=el.dataset.num==='all'?'all':+el.dataset.num;save();render();return}
  if(el=g('[data-order]')){f.order=el.dataset.order;save();render();return}
@@ -433,7 +449,7 @@ document.addEventListener('click',e=>{
  if(g('[data-catnone]')){f.cats=[];save();render();return}
  if(g('[data-start]')){startRun();S.run.active=true;save();render();return}
  if(g('[data-resume]')){S.run.active=true;save();render();return}
- if(g('[data-flip]')&&S.run){S.run.flip=!S.run.flip;save();render();return}
+ if(g('[data-flip]')&&S.run){if(window._swiped){window._swiped=false;return}S.run.flip=!S.run.flip;save();render();return}
  if(g('[data-again]')){answer(false);return}
  if(g('[data-got]')){answer(true);return}
  if(g('[data-quit]')){S.run.active=false;save();render();return}
@@ -457,6 +473,20 @@ document.addEventListener('keydown',e=>{
  else if(S.run.flip&&(e.key==='1'||e.key==='ArrowLeft'))answer(false);
  else if(S.run.flip&&(e.key==='2'||e.key==='ArrowRight'))answer(true);
 });
+
+/* swipe left = Again, right = Got it */
+let sx=null,sy=0,dx=0,card=null;
+document.addEventListener('pointerdown',e=>{const c=e.target.closest('.flash');if(!c||e.target.closest('.star')||!S.run||!S.run.active)return;card=c;sx=e.clientX;sy=e.clientY;dx=0;window._swiped=false});
+document.addEventListener('pointermove',e=>{if(sx===null||!card)return;dx=e.clientX-sx;const dy=e.clientY-sy;if(Math.abs(dx)<8||Math.abs(dx)<Math.abs(dy))return;
+ card.classList.add('drag');card.style.transform=`translateX(${dx}px) rotate(${dx/25}deg)`;const t=Math.min(1,Math.abs(dx)/90);
+ card.querySelector('.sw.l').style.opacity=dx<0?t:0;card.querySelector('.sw.r').style.opacity=dx>0?t:0});
+function endSwipe(){if(sx===null||!card)return;const c=card,d=dx;sx=null;card=null;c.classList.remove('drag');
+ if(Math.abs(d)>8)window._swiped=true;
+ if(Math.abs(d)>90){
+  if(!S.run.flip){c.style.transform='';c.querySelectorAll('.sw').forEach(x=>x.style.opacity=0);S.run.flip=true;save();render();return}
+  c.classList.add('fly');c.style.transform=`translateX(${d>0?120:-120}%) rotate(${d>0?12:-12}deg)`;c.style.opacity='0';setTimeout(()=>answer(d>0),190)}
+ else{c.classList.add('fly');c.style.transform='';c.querySelectorAll('.sw').forEach(x=>x.style.opacity=0);setTimeout(()=>c.classList.remove('fly'),200)}}
+document.addEventListener('pointerup',endSwipe);document.addEventListener('pointercancel',endSwipe);
 $('#more').addEventListener('click',()=>{shown+=40;render()});
 let tm;$('#q').addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(()=>{shown=40;render()},180)});
 window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(TABS.includes(h)&&h!==tab)go(h)});
