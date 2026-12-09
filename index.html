@@ -69,6 +69,7 @@ h1 .hz{color:var(--red)}
     <button class="tab" role="tab" data-tab="parts">Parts</button>
     <button class="tab" role="tab" data-tab="families">Word families</button>
     <button class="tab" role="tab" data-tab="lookalikes">Look-alikes</button>
+    <button class="tab" role="tab" data-tab="synonyms">Synonyms &amp; Antonyms</button>
   </div>
   <div class="row" id="searchrow">
     <input id="q" type="search" placeholder="Search a character, pinyin or English" autocomplete="off">
@@ -208,6 +209,27 @@ main{max-width:1240px;margin:auto;padding:16px max(5vw,16px) 64px}
 .flash.fly{transition:transform .2s ease-out,opacity .2s}
 .flash .sw{position:absolute;top:50%;transform:translateY(-50%);font-weight:800;font-size:22px;padding:8px 14px;border-radius:12px;border:3px solid;opacity:0;z-index:3;pointer-events:none;background:var(--card)}
 .flash .sw.l{left:14px;color:var(--red)}.flash .sw.r{right:14px;color:var(--ok)}
+.sd{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none;align-self:center;margin-right:2px}
+.s-new{border:1.5px solid var(--mute);background:transparent}.s-weak{background:var(--red)}.s-learn{background:var(--gold)}.s-known{background:var(--ok)}
+.brk{flex-basis:100%;height:0}
+.ktag{font-size:12px;font-weight:700;color:var(--mute);letter-spacing:.02em}
+.lines.syn .lc{background:none;border:0;padding:0;color:var(--ink);font-size:22px;min-width:2em;text-align:left}
+.lines.syn li{grid-template-columns:auto minmax(0,1fr)}
+.ant{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;margin-top:8px;padding-right:30px}
+.ant .aw{display:grid;justify-items:center;text-align:center;gap:2px;background:var(--soft);border-radius:14px;padding:12px 8px}
+.ant .aw .hz{font-size:32px;line-height:1.15;background:none;border:0;padding:0;color:var(--ink)}
+.ant .aw .py{color:var(--red);font-weight:600}.ant .aw .en{color:var(--mute);font-size:14px}
+.ant .vs{font-size:24px;color:var(--red)}
+#modal{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);display:grid;align-items:end;justify-items:center;padding:12px}
+#modal[hidden]{display:none}
+#modal .sheet{background:var(--bg);color:var(--ink);border-radius:20px;padding:20px 16px 16px;width:100%;max-width:520px;max-height:92vh;overflow:auto;display:grid;gap:14px}
+#modal h3{margin:0;font-size:20px;font-weight:800}
+.brk2{display:flex;flex-wrap:wrap;gap:12px;font-size:14px;color:var(--mute)}.brk2 span{display:flex;align-items:center;gap:6px}
+.popts{display:grid;gap:8px}
+.popt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px 14px;min-height:44px}
+.popt b{font-size:16px}.popt b small{font-weight:600;color:var(--ok);font-size:12px;margin-left:4px}
+.popt span{grid-column:1;color:var(--mute);font-size:14px}.popt em{grid-row:1/3;grid-column:2;align-self:center;font-style:normal;font-weight:700;white-space:nowrap}
+.popt[aria-pressed=true]{border-color:var(--red)}.popt:disabled{opacity:.45}
 .linkbtn{background:none;border:0;color:var(--mute);text-decoration:underline;min-height:44px}
 </style>
 
@@ -222,7 +244,7 @@ main{max-width:1240px;margin:auto;padding:16px max(5vw,16px) 64px}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LV={N1:'Novice 1',N2:'Novice 2',L1:'Level 1',L2:'Level 2',EX:'Extra'};
-const TABS=['vocabulary','flashcards','parts','families','lookalikes','settings'];
+const TABS=['vocabulary','flashcards','parts','families','lookalikes','synonyms','settings'];
 const FONTS=[
  {id:'serif',name:'Serif (明體)',note:'Classic printed style, like books and newspapers.',fam:'"Noto Serif TC"',q:'Noto+Serif+TC:wght@500;700'},
  {id:'sans',name:'Sans (黑體)',note:'Clean and modern, like phone and computer screens.',fam:'"Noto Sans TC"',q:'Noto+Sans+TC:wght@400;700'},
@@ -232,17 +254,20 @@ const FONTS=[
  {id:'system',name:"Phone's default",note:'Uses the Chinese font built into your phone. Loads instantly, even offline.',fam:'system-ui',q:''}];
 const PREVIEW='請問你叫什麼名字答學體';
 const INTRO={
- vocabulary:'Every word sorted into topics. Tap a category to open it, ☆ to bookmark a word, and "Study this category" to make flashcards from it. Words marked Extra are not in the TOCFL list but are useful to know.',
+ vocabulary:'Dots show your progress: ○ new · red weak · amber learning · green known. Every word sorted into topics. Tap a category to open it, ☆ to bookmark a word, and "Study this category" to make flashcards from it. Words marked Extra are not in the TOCFL list but are useful to know.',
  flashcards:'Choose what to study and how many cards, then tap each card to flip it. Your progress is saved on this device.',
  parts:'Each character split into its building blocks. A part marked "(sound)" hints at the pronunciation; the other part usually hints at the meaning.',
  families:'Characters that show up in two or more of your words, most-used first. Learn one character and you are part of the way into every word in its family.',
  lookalikes:'Characters that are easy to mix up, with the detail that tells them apart. Tap a character to see its full breakdown.',
+ synonyms:'Words with similar meanings (近義詞), with how they differ, and opposites (反義詞). Tap a word to see its characters.',
  settings:'Choose how Chinese characters look across the whole app. Your choice is saved on this device. Tap ⚙ again or any tab to go back.'};
 
-let D=null,tab='vocabulary',lvl='all',bmOnly=false,shown=40,openCats=new Set();
+let D=null,tab='vocabulary',lvl='all',bmOnly=false,shown=40,openCats=new Set(),synKind='all';
 let S={bm:{},st:{},fc:{src:'cats',cats:[],lvls:['N1'],type:'w',dir:'zh',num:20,order:'shuf',mode:'normal'},run:null};
 try{const o=JSON.parse(localStorage.getItem('clab2')||'null');if(o)S=Object.assign(S,o,{fc:Object.assign(S.fc,o.fc||{})})}catch(e){}
 const save=()=>{try{localStorage.setItem('clab2',JSON.stringify(S))}catch(e){}};
+const STL={new:'New',weak:'Weak',learn:'Learning',known:'Known'};
+function status(k){const st=S.st[k];if(!st||!st.s)return 'new';if(st.m||(st.w>=3&&st.w/st.s>=.4&&!(st.k>=5)))return 'weak';if(st.k>=5||st.c)return 'known';return 'learn'}
 function addCss(href,id){if(id&&document.getElementById(id)){document.getElementById(id).href=href;return}const l=document.createElement('link');l.rel='stylesheet';l.href=href;if(id)l.id=id;document.head.appendChild(l)}
 function applyFont(){const f=FONTS.find(x=>x.id===S.font)||FONTS[0];if(f.q&&f.id!=='serif')addCss('https://fonts.googleapis.com/css2?family='+f.q+'&display=swap','hzfont');document.documentElement.style.setProperty('--hzf',f.fam)}
 applyFont();
@@ -269,14 +294,15 @@ function wordMatch(w,qs){if(!qs)return true;const n=stripTone(qs);return w.hz.in
 /* ---------- filters bar ---------- */
 function filtersHTML(){
  if(tab==='flashcards'||tab==='settings')return '';
- const lv=(tab==='vocabulary'?['all','N1','N2','L1','L2','EX']:tab==='parts'?['all','N1','N2','L1','L2']:[]);
- return lv.map(k=>`<button class="chip" data-l="${k}" aria-pressed="${lvl===k}">${k==='all'?'All levels':LV[k]}</button>`).join('')+
+ const lv=(tab==='vocabulary'||tab==='synonyms'?['all','N1','N2','L1','L2','EX']:tab==='parts'?['all','N1','N2','L1','L2']:[]);
+ const kinds=tab==='synonyms'?[['all','All'],['syn','Synonyms 近義詞'],['ant','Antonyms 反義詞']].map(([k,t])=>`<button class="chip" data-kind="${k}" aria-pressed="${synKind===k}">${t}</button>`).join('')+'<span class="brk"></span>':'';
+ return kinds+lv.map(k=>`<button class="chip" data-l="${k}" aria-pressed="${lvl===k}">${k==='all'?'All levels':LV[k]}</button>`).join('')+
   `<button class="chip bmf" data-bmonly aria-pressed="${bmOnly}">★ Bookmarked only</button>`;
 }
 
 /* ---------- Vocabulary ---------- */
 function vocabRow(id){const w=W(id);const hz=esc(w.hz);
- return `<div class="vr"><div class="t"><button class="hz" data-word="${esc(w.hz)}" aria-label="Parts of ${hz}">${hz}</button><span class="py">${esc(w.py)}</span>${lvTag(w.lv)}<span class="en">${esc(w.en)}</span></div><div class="r">${star('w:'+id,w.hz)}</div></div>`}
+ const stt=status('w:'+id);return `<div class="vr"><div class="t"><span class="sd s-${stt}" title="${STL[stt]}" aria-label="${STL[stt]}"></span><button class="hz" data-word="${esc(w.hz)}" aria-label="Parts of ${hz}">${hz}</button><span class="py">${esc(w.py)}</span>${lvTag(w.lv)}<span class="en">${esc(w.en)}</span></div><div class="r">${star('w:'+id,w.hz)}</div></div>`}
 function vocabView(){
  const qs=q(),filt=qs||lvl!=='all'||bmOnly;const uniq=new Set();
  const html=D.cats.map(([name,ids],ci)=>{
@@ -304,6 +330,20 @@ function listItems(){
   let a=D.fam.filter(f=>!bmOnly||isBm('c:'+f[0]));if(qs)a=a.filter(f=>m(f[0],...f[1].flatMap(wtext)));
   return a.map(f=>`<article class="card">${sq(f[0],1)}<div>${star('c:'+f[0],f[0])}<div class="meta"><span class="big">${f[1].length} words</span></div><div class="ws">${f[1].map(wi=>wordChip(wi,f[0])).join('')}</div><div class="acts"><button class="btn sm" data-studyfam="${esc(f[0])}">Study this family</button></div></div></article>`);
  }
+ if(tab==='synonyms'){
+  const Wd=id=>W(id);
+  let items=[];
+  if(synKind!=='ant')D.syn.forEach((g,i)=>items.push({k:'s:'+i,kind:'s',ids:g.map(r=>r[0]),notes:g.map(r=>r[1])}));
+  if(synKind!=='syn')D.ant.forEach((p,i)=>items.push({k:'a:'+i,kind:'a',ids:p,notes:[]}));
+  items=items.filter(it=>(lvl==='all'||it.ids.some(id=>Wd(id).lv===lvl))&&(!bmOnly||isBm(it.k)));
+  if(qs)items=items.filter(it=>it.ids.some(id=>wordMatch(Wd(id),qs))||it.notes.some(n=>n.toLowerCase().includes(qs.toLowerCase())));
+  return items.map(it=>{
+   const label=it.ids.map(id=>Wd(id).hz).join(' · ');
+   const act=`<div class="acts"><button class="btn sm" data-studysyn="${it.k}">Study this ${it.kind==='s'?'group':'pair'}</button></div>`;
+   if(it.kind==='s')return `<article class="card look">${star(it.k,label)}<span class="ktag">近義詞 Synonyms</span><ul class="lines syn">${it.ids.map((id,j)=>{const w=Wd(id);return `<li><button class="hz lc" data-word="${esc(w.hz)}">${esc(w.hz)}</button><span class="lt"><span class="py">(${esc(w.py)})</span> ${esc(it.notes[j])} ${lvTag(w.lv)}</span></li>`}).join('')}</ul>${act}</article>`;
+   const [a,b]=it.ids.map(Wd);const side=w=>`<div class="aw"><button class="hz" data-word="${esc(w.hz)}">${esc(w.hz)}</button><span class="py">${esc(w.py)}</span><span class="en">${esc(w.en)}</span></div>`;
+   return `<article class="card look">${star(it.k,label)}<span class="ktag">反義詞 Antonyms</span><div class="ant">${side(a)}<span class="vs" aria-hidden="true">⟷</span>${side(b)}</div>${act}</article>`});
+ }
  let a=D.look.map((l,i)=>[l,i]).filter(([l,i])=>!bmOnly||isBm('g:'+i));
  if(qs)a=a.filter(([l])=>m(l[0].join(''),l[1],...l[3].map(r=>r[1]),...l[0].map(c=>stripTone(D.lookpy[c]||''))));
  return a.map(([l,i])=>`<article class="card look">${star('g:'+i,l[0].join(' '))}<div class="set">${l[0].map(c=>`<div class="one">${sq(c,1)}<span class="py">${esc(D.lookpy[c]||'')}</span>${l[2].includes(c)?'<small>part only</small>':''}</div>`).join('')}</div>${l[1]?`<p class="tip note">${esc(l[1])}</p>`:''}<ul class="lines">${l[3].map(([c,t])=>`<li><span class="hz lc">${esc(c)}</span><span class="lt"><span class="py">(${esc(D.lookpy[c]||'')})</span> ${esc(t.replace(' — ',': '))}</span></li>`).join('')}</ul><div class="acts"><button class="btn sm" data-studylook="${i}">Study this group</button></div></article>`);
@@ -320,7 +360,7 @@ function pool(){
  const f=FC();let ids=[],keys=null;
  if(f.src==='cats'){const s=new Set();f.cats.forEach(ci=>D.cats[ci]&&D.cats[ci][1].forEach(id=>s.add(id)));ids=[...s]}
  else if(f.src==='lvls'){ids=D.words.map((w,i)=>'t'+(i+1)).filter(id=>f.lvls.includes(W(id).lv));if(f.lvls.includes('EX'))ids=ids.concat(D.extras.map((x,i)=>'x'+(i+1)))}
- else if(f.src==='bm'){keys=[];Object.keys(S.bm).forEach(k=>{if(k.startsWith('w:')||k.startsWith('c:'))keys.push(k);else if(k.startsWith('g:'))D.look[+k.slice(2)][0].forEach(c=>CH[c]&&keys.push('c:'+c))});keys=[...new Set(keys)]}
+ else if(f.src==='bm'){keys=[];Object.keys(S.bm).forEach(k=>{if(k.startsWith('w:')||k.startsWith('c:'))keys.push(k);else if(k.startsWith('g:'))D.look[+k.slice(2)][0].forEach(c=>CH[c]&&keys.push('c:'+c));else if(k.startsWith('s:'))D.syn[+k.slice(2)].forEach(r=>keys.push('w:'+r[0]));else if(k.startsWith('a:'))D.ant[+k.slice(2)].forEach(id=>keys.push('w:'+id))});keys=[...new Set(keys)]}
  else if(f.src==='review'){keys=Object.keys(S.st).filter(k=>S.st[k].m)}
  else if(f.src==='custom'){keys=(f.custom&&f.custom.keys)||[]}
  if(!keys)keys=f.type==='c'?wordsToChars(ids):ids.map(id=>'w:'+id);
@@ -349,14 +389,31 @@ function fcSetupView(){
  <div class="startbar"><button class="btn pri" data-start${p.length?'':' disabled'}>${p.length?`Start · ${Math.min(p.length,f.num==='all'?p.length:f.num)} of ${p.length} cards`:'No cards selected'}</button></div>
  </div>`;
 }
-function startRun(keys){
+function startRun(keys,ordered){
  const f=FC();keys=keys||pool();
- if(f.order==='shuf'){keys=keys.slice();for(let i=keys.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[keys[i],keys[j]]=[keys[j],keys[i]]}}
+ if(!ordered&&f.order==='shuf'){keys=keys.slice();for(let i=keys.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[keys[i],keys[j]]=[keys[j],keys[i]]}}
  if(f.num!=='all')keys=keys.slice(0,f.num);
  S.run={queue:keys.slice(),total:keys.length,done:[],missed:[],flip:false,dirs:{},mode:f.mode||'normal',lv:{},answers:0,wrong:0};
  keys.forEach(k=>S.run.dirs[k]=f.dir==='mix'?(Math.random()<.5?'zh':'en'):f.dir);
  save();render();window.scrollTo({top:0});
 }
+function countSt(keys){const c={new:0,weak:0,learn:0,known:0};keys.forEach(k=>c[status(k)]++);return c}
+function shuf(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function prioritize(keys,p){const f=FC(),o=x=>f.order==='shuf'?shuf(x):x,by=s=>keys.filter(k=>status(k)===s);
+ if(p==='new')return o(by('new'));if(p==='weak')return o(by('weak'));
+ if(p==='review')return o(keys.filter(k=>status(k)!=='new'));if(p==='all')return o(keys);
+ return o(by('weak')).concat(o(by('new')),o(by('learn')))}
+const PRIO=[['smart','Smart mix','Weak first, then new, then learning. Skips known cards.'],['new','New only','Words you haven\'t studied yet.'],['weak','Weak only','Words you keep getting wrong.'],['review','Review studied','Everything you\'ve studied before.'],['all','Everything','Ignores your progress.']];
+function openPrio(keys){const c=countSt(keys),f=FC(),cur=f.prio||'smart';
+ const n={smart:c.weak+c.new+c.learn,new:c.new,weak:c.weak,review:c.weak+c.learn+c.known,all:keys.length};
+ const take=x=>f.num==='all'?x:Math.min(x,f.num);
+ let m=document.getElementById('modal');if(!m){m=document.createElement('div');m.id='modal';document.body.appendChild(m)}
+ m.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ph"><h3 id="ph">What should this session focus on?</h3>
+ <div class="brk2"><span><i class="sd s-new"></i>${c.new} new</span><span><i class="sd s-weak"></i>${c.weak} weak</span><span><i class="sd s-learn"></i>${c.learn} learning</span><span><i class="sd s-known"></i>${c.known} known</span></div>
+ <div class="popts">${PRIO.map(([k,t,d])=>`<button class="popt" data-prio="${k}" aria-pressed="${cur===k}"${n[k]?'':' disabled'}><b>${t}${k==='smart'?' <small>recommended</small>':''}</b><span>${d}</span><em>${n[k]} card${n[k]===1?'':'s'}</em></button>`).join('')}</div>
+ <div class="row"><button class="btn" data-prioclose>Cancel</button><button class="btn pri" data-priogo${n[cur]?'':' disabled'} style="flex:1">Start · ${take(n[cur])} cards</button></div></div>`;
+ m.hidden=false}
+function closePrio(){const m=document.getElementById('modal');if(m)m.hidden=true}
 function sentHTML(id,hl){const x=D.sent&&D.sent[id];if(!x)return '';
  const forms=hl.split(/\s*\/\s*/).flatMap(f=>[f.replace(/[()]/g,''),f.replace(/\(.*?\)/g,''),f.replace(/\(.*?\)/g,'').replace(/兒$/,'')]).filter(Boolean).sort((a,b)=>b.length-a.length);
  let zh=esc(x[0]);const f=forms.find(f=>x[0].includes(f));if(f)zh=zh.split(esc(f)).join('<em>'+esc(f)+'</em>');
@@ -396,11 +453,11 @@ function answer(ok){
  if(r.mode==='cram'){
   r.lv=r.lv||{};
   if(ok){ r.lv[k]=(r.lv[k]||0)+1; st.k++; if(st.k>=2)st.m=false;
-   if(r.lv[k]>=5)r.done.push(k); else r.queue.splice(Math.min(r.queue.length,2+r.lv[k]*2),0,k) }
-  else{ r.wrong=(r.wrong||0)+1; r.lv[k]=0; st.w++;st.k=0;st.m=true; if(!r.missed.includes(k))r.missed.push(k); r.queue.splice(Math.min(r.queue.length,2),0,k) }
+   if(r.lv[k]>=5){r.done.push(k);st.c=true} else r.queue.splice(Math.min(r.queue.length,2+r.lv[k]*2),0,k) }
+  else{ r.wrong=(r.wrong||0)+1; r.lv[k]=0; st.w++;st.k=0;st.m=true;st.c=false; if(!r.missed.includes(k))r.missed.push(k); r.queue.splice(Math.min(r.queue.length,2),0,k) }
  }else{
   if(ok){ if(!r.missed.includes(k)){st.k++;if(st.k>=2)st.m=false} r.done.push(k) }
-  else{ r.wrong=(r.wrong||0)+1; st.w++;st.k=0;st.m=true;if(!r.missed.includes(k))r.missed.push(k);r.queue.splice(Math.min(r.queue.length,3),0,k) }
+  else{ r.wrong=(r.wrong||0)+1; st.w++;st.k=0;st.m=true;st.c=false;if(!r.missed.includes(k))r.missed.push(k);r.queue.splice(Math.min(r.queue.length,3),0,k) }
  }
  r.flip=false;save();render();
 }
@@ -418,7 +475,7 @@ function render(){
  if(tab==='settings'){v.innerHTML=settingsView();return}
  if(tab==='flashcards'){$('#intro').hidden=!!(S.run&&S.run.active);v.innerHTML=S.run&&S.run.active?fcRunView():fcSetupView();return}
  $('#intro').hidden=false;
- const all=listItems(),n=all.length,u=tab==='parts'?['character','characters']:tab==='families'?['family','families']:['group','groups'];
+ const all=listItems(),n=all.length,u=tab==='parts'?['character','characters']:tab==='families'?['family','families']:tab==='synonyms'?['card','cards']:['group','groups'];
  $('#count').textContent=n+' '+u[n===1?0:1];
  v.innerHTML=n?`<div class="list two">${all.slice(0,shown).join('')}</div>`:'<p class="empty">Nothing matches.</p>';
  $('#more').hidden=n<=shown;$('#more').textContent=`Show more (${n-shown} left)`;
@@ -431,6 +488,8 @@ document.addEventListener('click',e=>{
  if(el=g('[data-bm]')){e.preventDefault();e.stopPropagation();const k=el.dataset.bm;if(S.bm[k])delete S.bm[k];else S.bm[k]=1;save();el.setAttribute('aria-pressed',!!S.bm[k]);el.textContent=S.bm[k]?'★':'☆';if(bmOnly&&tab!=='flashcards')render();return}
  if(el=g('.tab')){$('#q').value='';go(el.dataset.tab);window.scrollTo({top:0});return}
  if(el=g('[data-l]')){lvl=el.dataset.l;shown=40;render();return}
+ if(el=g('[data-kind]')){synKind=el.dataset.kind;shown=40;render();return}
+ if(el=g('[data-studysyn]')){const k=el.dataset.studysyn,ids=k[0]==='s'?D.syn[+k.slice(2)].map(r=>r[0]):D.ant[+k.slice(2)];toFlash('custom',{custom:{label:`${k[0]==='s'?'Synonym group':'Antonym pair'} ${ids.map(id=>W(id).hz).join(' · ')}: ${ids.length} word cards.`,keys:ids.map(id=>'w:'+id)}});return}
  if(g('[data-bmonly]')){bmOnly=!bmOnly;shown=40;render();return}
  if(el=g('[data-c]')){$('#q').value=el.dataset.c;lvl='all';bmOnly=false;go('parts');window.scrollTo({top:0});return}
  if(el=g('[data-word]')){$('#q').value=el.dataset.word.replace(/[^一-鿿]/g,'');lvl='all';bmOnly=false;go('parts');window.scrollTo({top:0});return}
@@ -447,7 +506,10 @@ document.addEventListener('click',e=>{
  if(el=g('[data-lvlpick]')){const l=el.dataset.lvlpick;f.lvls=f.lvls.includes(l)?f.lvls.filter(x=>x!==l):f.lvls.concat(l);save();render();return}
  if(g('[data-catall]')){f.cats=D.cats.map((_,i)=>i);save();render();return}
  if(g('[data-catnone]')){f.cats=[];save();render();return}
- if(g('[data-start]')){startRun();S.run.active=true;save();render();return}
+ if(g('[data-start]')){const keys=pool(),c=countSt(keys);if(c.new===keys.length){startRun(keys);S.run.active=true;save();render()}else openPrio(keys);return}
+ if(el=g('[data-prio]')){S.fc.prio=el.dataset.prio;save();openPrio(pool());return}
+ if(g('[data-prioclose]')||t.id==='modal'){closePrio();return}
+ if(g('[data-priogo]')){const keys=prioritize(pool(),S.fc.prio||'smart');closePrio();if(!keys.length)return;startRun(keys,true);S.run.active=true;save();render();return}
  if(g('[data-resume]')){S.run.active=true;save();render();return}
  if(g('[data-flip]')&&S.run){if(window._swiped){window._swiped=false;return}S.run.flip=!S.run.flip;save();render();return}
  if(g('[data-again]')){answer(false);return}
