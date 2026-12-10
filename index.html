@@ -230,6 +230,14 @@ main{max-width:1240px;margin:auto;padding:16px max(5vw,16px) 64px}
 .popt b{font-size:16px}.popt b small{font-weight:600;color:var(--ok);font-size:12px;margin-left:4px}
 .popt span{grid-column:1;color:var(--mute);font-size:14px}.popt em{grid-row:1/3;grid-column:2;align-self:center;font-style:normal;font-weight:700;white-space:nowrap}
 .popt[aria-pressed=true]{border-color:var(--red)}.popt:disabled{opacity:.45}
+.radh{display:flex;gap:12px;align-items:center;padding-right:40px}
+.radh .sq{cursor:default}
+.rn{font-weight:800;font-size:17px}.rn .py{color:var(--red);font-weight:600;font-size:14px}
+.rmean{color:var(--mute);font-size:14px}
+.rms{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px;margin-top:10px}
+.rm{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center;text-align:left;background:var(--soft);border:0;border-radius:12px;padding:8px 10px;min-height:44px}
+.rm>.hz{font-size:26px;line-height:1}
+.rm small{font-size:12px;color:var(--mute);line-height:1.3}.rm small .hz{color:var(--ink);font-size:13px}
 .linkbtn{background:none;border:0;color:var(--mute);text-decoration:underline;min-height:44px}
 </style>
 
@@ -257,12 +265,12 @@ const INTRO={
  vocabulary:'Dots show your progress: ○ new · red weak · amber learning · green known. Every word sorted into topics. Tap a category to open it, ☆ to bookmark a word, and "Study this category" to make flashcards from it. Words marked Extra are not in the TOCFL list but are useful to know.',
  flashcards:'Choose what to study and how many cards, then tap each card to flip it. Your progress is saved on this device.',
  parts:'Each character split into its building blocks. A part marked "(sound)" hints at the pronunciation; the other part usually hints at the meaning.',
- families:'Characters that show up in two or more of your words, most-used first. Learn one character and you are part of the way into every word in its family.',
+ families:'By character: characters that show up in two or more of your words. By radical: characters that share the same meaning part (部首), so you can guess what a new character is about. Most-used first.',
  lookalikes:'Characters that are easy to mix up, with the detail that tells them apart. Tap a character to see its full breakdown.',
  synonyms:'Words with similar meanings (近義詞), with how they differ, and opposites (反義詞). Tap a word to see its characters.',
  settings:'Choose how Chinese characters look across the whole app. Your choice is saved on this device. Tap ⚙ again or any tab to go back.'};
 
-let D=null,tab='vocabulary',lvl='all',bmOnly=false,shown=40,openCats=new Set(),synKind='all';
+let D=null,tab='vocabulary',lvl='all',bmOnly=false,shown=40,openCats=new Set(),synKind='all',famKind='char';
 let S={bm:{},st:{},fc:{src:'cats',cats:[],lvls:['N1'],type:'w',dir:'zh',num:20,order:'shuf',mode:'normal'},run:null};
 try{const o=JSON.parse(localStorage.getItem('clab2')||'null');if(o)S=Object.assign(S,o,{fc:Object.assign(S.fc,o.fc||{})})}catch(e){}
 const save=()=>{try{localStorage.setItem('clab2',JSON.stringify(S))}catch(e){}};
@@ -295,7 +303,7 @@ function wordMatch(w,qs){if(!qs)return true;const n=stripTone(qs);return w.hz.in
 function filtersHTML(){
  if(tab==='flashcards'||tab==='settings')return '';
  const lv=(tab==='vocabulary'||tab==='synonyms'?['all','N1','N2','L1','L2','EX']:tab==='parts'?['all','N1','N2','L1','L2']:[]);
- const kinds=tab==='synonyms'?[['all','All'],['syn','Synonyms 近義詞'],['ant','Antonyms 反義詞']].map(([k,t])=>`<button class="chip" data-kind="${k}" aria-pressed="${synKind===k}">${t}</button>`).join('')+'<span class="brk"></span>':'';
+ const kinds=tab==='families'?[['char','By character'],['rad','By radical 部首']].map(([k,t])=>`<button class="chip" data-fam="${k}" aria-pressed="${famKind===k}">${t}</button>`).join('')+'<span class="brk"></span>':tab==='synonyms'?[['all','All'],['syn','Synonyms 近義詞'],['ant','Antonyms 反義詞']].map(([k,t])=>`<button class="chip" data-kind="${k}" aria-pressed="${synKind===k}">${t}</button>`).join('')+'<span class="brk"></span>':'';
  return kinds+lv.map(k=>`<button class="chip" data-l="${k}" aria-pressed="${lvl===k}">${k==='all'?'All levels':LV[k]}</button>`).join('')+
   `<button class="chip bmf" data-bmonly aria-pressed="${bmOnly}">★ Bookmarked only</button>`;
 }
@@ -325,6 +333,12 @@ function listItems(){
   let a=D.chars.filter(c=>(lvl==='all'||c[2]===lvl)&&(!bmOnly||isBm('c:'+c[0])));
   if(qs){const hzq=cjk(qs);a=hzq.length&&!/[a-z]/i.test(qs)?hzq.map(c=>CH[c]).filter(Boolean).filter(c=>a.includes(c)):a.filter(c=>m(c[0],stripTone(c[1]),...c[3].flatMap(wtext)))}
   return a.map(c=>`<article class="card">${sq(c[0])}<div>${star('c:'+c[0],c[0])}<div class="meta">${lvTag(c[2])}<span class="lv">${c[3].length} word${c[3].length>1?'s':''}</span></div><p class="parts">${fmtParts(c[1])}</p><div class="ws">${c[3].map(wi=>wordChip(wi,c[0])).join('')}</div></div></article>`);
+ }
+ if(tab==='families'&&famKind==='rad'){
+  let a=D.rad.filter(r=>!bmOnly||isBm('r:'+r[0]));
+  if(qs)a=a.filter(r=>r[1].includes(qs)||r[2].includes(qs)||m(stripTone(r[3]),r[4],r[5],...r[6])||r[6].some(c=>CH[c]&&CH[c][3].some(wi=>wordMatch(W('t'+(wi+1)),qs))));
+  return a.map(r=>{const mem=r[6].map(c=>{const wi=CH[c][3][0],w=D.words[wi];return `<button class="rm" data-c="${esc(c)}" aria-label="Parts of ${esc(c)}"><span class="hz">${esc(c)}</span><small><span class="hz">${esc(w[0])}</span> ${esc(w[1])} · ${esc(w[2].split(';')[0])}</small></button>`}).join('');
+   return `<article class="card look">${star('r:'+r[0],r[1])}<div class="radh"><span class="sq sm hz" aria-hidden="true">${esc(r[1])}</span><div><div class="rn"><span class="hz">${esc(r[2])}</span> <span class="py">${esc(r[3])}</span></div><div class="rmean">"${esc(r[4])}" · ${r[6].length} characters</div></div></div><p class="tip">${esc(r[5])}</p><div class="rms">${mem}</div><div class="acts"><button class="btn sm" data-studyrad="${esc(r[0])}">Study this radical</button></div></article>`});
  }
  if(tab==='families'){
   let a=D.fam.filter(f=>!bmOnly||isBm('c:'+f[0]));if(qs)a=a.filter(f=>m(f[0],...f[1].flatMap(wtext)));
@@ -360,7 +374,7 @@ function pool(){
  const f=FC();let ids=[],keys=null;
  if(f.src==='cats'){const s=new Set();f.cats.forEach(ci=>D.cats[ci]&&D.cats[ci][1].forEach(id=>s.add(id)));ids=[...s]}
  else if(f.src==='lvls'){ids=D.words.map((w,i)=>'t'+(i+1)).filter(id=>f.lvls.includes(W(id).lv));if(f.lvls.includes('EX'))ids=ids.concat(D.extras.map((x,i)=>'x'+(i+1)))}
- else if(f.src==='bm'){keys=[];Object.keys(S.bm).forEach(k=>{if(k.startsWith('w:')||k.startsWith('c:'))keys.push(k);else if(k.startsWith('g:'))D.look[+k.slice(2)][0].forEach(c=>CH[c]&&keys.push('c:'+c));else if(k.startsWith('s:'))D.syn[+k.slice(2)].forEach(r=>keys.push('w:'+r[0]));else if(k.startsWith('a:'))D.ant[+k.slice(2)].forEach(id=>keys.push('w:'+id))});keys=[...new Set(keys)]}
+ else if(f.src==='bm'){keys=[];Object.keys(S.bm).forEach(k=>{if(k.startsWith('w:')||k.startsWith('c:'))keys.push(k);else if(k.startsWith('g:'))D.look[+k.slice(2)][0].forEach(c=>CH[c]&&keys.push('c:'+c));else if(k.startsWith('s:'))D.syn[+k.slice(2)].forEach(r=>keys.push('w:'+r[0]));else if(k.startsWith('a:'))D.ant[+k.slice(2)].forEach(id=>keys.push('w:'+id));else if(k.startsWith('r:')){const r=D.rad.find(x=>x[0]===k.slice(2));if(r)r[6].forEach(c=>keys.push('c:'+c))}});keys=[...new Set(keys)]}
  else if(f.src==='review'){keys=Object.keys(S.st).filter(k=>S.st[k].m)}
  else if(f.src==='custom'){keys=(f.custom&&f.custom.keys)||[]}
  if(!keys)keys=f.type==='c'?wordsToChars(ids):ids.map(id=>'w:'+id);
@@ -475,7 +489,7 @@ function render(){
  if(tab==='settings'){v.innerHTML=settingsView();return}
  if(tab==='flashcards'){$('#intro').hidden=!!(S.run&&S.run.active);v.innerHTML=S.run&&S.run.active?fcRunView():fcSetupView();return}
  $('#intro').hidden=false;
- const all=listItems(),n=all.length,u=tab==='parts'?['character','characters']:tab==='families'?['family','families']:tab==='synonyms'?['card','cards']:['group','groups'];
+ const all=listItems(),n=all.length,u=tab==='parts'?['character','characters']:tab==='families'?(famKind==='rad'?['radical','radicals']:['family','families']):tab==='synonyms'?['card','cards']:['group','groups'];
  $('#count').textContent=n+' '+u[n===1?0:1];
  v.innerHTML=n?`<div class="list two">${all.slice(0,shown).join('')}</div>`:'<p class="empty">Nothing matches.</p>';
  $('#more').hidden=n<=shown;$('#more').textContent=`Show more (${n-shown} left)`;
@@ -488,6 +502,8 @@ document.addEventListener('click',e=>{
  if(el=g('[data-bm]')){e.preventDefault();e.stopPropagation();const k=el.dataset.bm;if(S.bm[k])delete S.bm[k];else S.bm[k]=1;save();el.setAttribute('aria-pressed',!!S.bm[k]);el.textContent=S.bm[k]?'★':'☆';if(bmOnly&&tab!=='flashcards')render();return}
  if(el=g('.tab')){$('#q').value='';go(el.dataset.tab);window.scrollTo({top:0});return}
  if(el=g('[data-l]')){lvl=el.dataset.l;shown=40;render();return}
+ if(el=g('[data-fam]')){famKind=el.dataset.fam;shown=40;render();return}
+ if(el=g('[data-studyrad]')){const r=D.rad.find(x=>x[0]===el.dataset.studyrad);toFlash('custom',{custom:{label:`Radical ${r[1]} (${r[4]}): ${r[6].length} character cards.`,keys:r[6].map(c=>'c:'+c)}});return}
  if(el=g('[data-kind]')){synKind=el.dataset.kind;shown=40;render();return}
  if(el=g('[data-studysyn]')){const k=el.dataset.studysyn,ids=k[0]==='s'?D.syn[+k.slice(2)].map(r=>r[0]):D.ant[+k.slice(2)];toFlash('custom',{custom:{label:`${k[0]==='s'?'Synonym group':'Antonym pair'} ${ids.map(id=>W(id).hz).join(' · ')}: ${ids.length} word cards.`,keys:ids.map(id=>'w:'+id)}});return}
  if(g('[data-bmonly]')){bmOnly=!bmOnly;shown=40;render();return}
